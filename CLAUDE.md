@@ -91,7 +91,7 @@ extending a primitive to adding a panel-scoped override.
 |---|---|---|
 | Default comment sort | `sort` | Blocking `webRequest` redirect on full loads; click-time href rewrite for shreddit's client-side routing |
 | Block the front page and feeds | `blockHome` | Same blocking redirect, to `reddit/blocked.html`; click interception for client-side routes |
-| Hide both sidebars, the search box, Sign Up / Log In | `declutter` | CSS |
+| Hide both sidebars, the search box, Sign Up / Log In, the login upsell dialog | `declutter` | CSS |
 | Hide the comment composer, per-comment Reply / Award / Share, promoted posts | `hideInert` | CSS |
 | Full-width, flush-left content with post media capped | `wideContent` | CSS |
 | Reddit logo returns to the current subreddit, not the front page | `logoToSubreddit` | Click-time href rewrite |
@@ -128,7 +128,8 @@ and churn on every deploy. Every selector in `reddit.css` therefore hangs off an
 id, a custom element name, or a semantic attribute:
 
 `#left-sidebar-container`, `#right-sidebar-container`, `reddit-search-large`,
-`#navbar-menu-button`, `#signup-button`, `#login-button`, `#reddit-logo`,
+`#navbar-menu-button`, `#signup-button`, `#login-button`,
+`#desktop-dynamic-upsell-dialog`, `#reddit-logo`,
 `#expand-user-drawer-button` (the three-dot menu — keep it), `.grid-container`,
 `#subgrid-container`, `.main-container`, `shreddit-post > [slot="post-media-container"]`,
 `comment-body-header > faceplate-tracker[source="shreddit_comment_count_button"]`,

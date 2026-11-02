@@ -9,6 +9,9 @@
  * and a post page, logged out, 1800px viewport). Reddit's class names are
  * Tailwind build output and churn, so everything below hangs off an id, a
  * custom element name, or a semantic attribute — never a class chain.
+ *
+ * #desktop-dynamic-upsell-dialog came later, from a working uBlock rule on
+ * 2 November 2026; it did not render for automation, so it is unverified here.
  */
 
 :root {
@@ -27,8 +30,20 @@ html:not([data-rt-off~="declutter"]) #right-sidebar-container,
 html:not([data-rt-off~="declutter"]) reddit-search-large,
 html:not([data-rt-off~="declutter"]) #navbar-menu-button,
 html:not([data-rt-off~="declutter"]) #signup-button,
-html:not([data-rt-off~="declutter"]) #login-button {
+html:not([data-rt-off~="declutter"]) #login-button,
+html:not([data-rt-off~="declutter"]) #desktop-dynamic-upsell-dialog {
   display: none !important;
+}
+
+/* The undismissable login/sign-up dialog may lock scrolling behind it, so
+   unlock while it exists. Gated on its presence to leave Reddit's own modals
+   alone.
+   ponytail: guessed lock (overflow/position on html and body), read the real
+   lock with cmux if scroll still dies behind the hidden dialog */
+html:not([data-rt-off~="declutter"]):has(#desktop-dynamic-upsell-dialog),
+html:not([data-rt-off~="declutter"]):has(#desktop-dynamic-upsell-dialog) body {
+  overflow: auto !important;
+  position: static !important;
 }
 
 /* --- inert: controls that do nothing without an account ----------------- */
