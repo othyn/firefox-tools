@@ -233,6 +233,75 @@
     return { ok: true, count: ids.size, total };
   }
 
+  const WATCH_LATER_TAG = "watch-later";
+
+  /** The video's original title via oEmbed; the page's <h1> can be YouTube's auto-translation. */
+  async function originalTitle(url) {
+    try {
+      const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`);
+      return res.ok ? (await res.json())?.title || null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Save one video to Linkding tagged `watch-later`. A new bookmark gets the title and
+   * that tag only. An existing bookmark keeps its tags and gains `watch-later`; it is
+   * never otherwise changed. -> { ok, result: created|tagged|already } or { ok: false, error }.
+   */
+  async function saveWatchLater({ videoId, title }) {
+    if (!/^[\w-]{11}$/.test(videoId ?? "")) return { ok: false, error: "bad-video" };
+    const cfg = await loadConfig();
+    if (!cfg.linkdingEnabled) return { ok: false, error: "disabled" };
+    if (!cfg.linkdingApiKey) return { ok: false, error: "no-key" };
+    const parsed = parseBase(cfg.linkdingBaseUrl);
+    if (!parsed) return { ok: false, error: "bad-url" };
+    if (!(await hasPermission(parsed.originPattern))) return { ok: false, error: "no-permission" };
+
+    // The canonical form the archive script uses, so dedup matches across both.
+    const url = `https://www.youtube.com/watch?v=${videoId}`;
+    const headers = { ...ldHeaders(cfg.linkdingApiKey), "Content-Type": "application/json" };
+    try {
+      const check = await fetch(`${parsed.base}/api/bookmarks/check/?url=${encodeURIComponent(url)}`, { headers });
+      if (!check.ok) return { ok: false, error: `http:${check.status}` };
+      const existing = (await check.json())?.bookmark;
+
+      let res, result;
+      if (existing) {
+        const tags = existing.tag_names ?? [];
+        if (tags.includes(WATCH_LATER_TAG)) return { ok: true, result: "already" };
+        res = await fetch(`${parsed.base}/api/bookmarks/${existing.id}/`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ tag_names: [...tags, WATCH_LATER_TAG] }),
+        });
+        result = "tagged";
+      } else {
+        res = await fetch(`${parsed.base}/api/bookmarks/`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            url,
+            title: (await originalTitle(url)) || title || "",
+            tag_names: [WATCH_LATER_TAG],
+          }),
+        });
+        result = "created";
+      }
+      if (!res.ok) return { ok: false, error: `http:${res.status}` };
+
+      // Badge it now rather than at the next crawl. fetchedAt is kept so the TTL still runs.
+      const cache = await readCache();
+      if (!cache.ids.includes(videoId)) {
+        await storage.set({ [CACHE_KEY]: { ...cache, ids: [...cache.ids, videoId] } }).catch(() => {});
+      }
+      return { ok: true, result };
+    } catch {
+      return { ok: false, error: "network" };
+    }
+  }
+
   api.runtime.onMessage.addListener((msg) => {
     switch (msg?.type) {
       case "ypt:linkding:getSaved":
@@ -254,6 +323,9 @@
 
       case "ypt:linkding:test":
         return testConnection({ baseUrl: msg.baseUrl, apiKey: msg.apiKey });
+
+      case "ypt:linkding:watchLater":
+        return saveWatchLater({ videoId: msg.videoId, title: msg.title });
     }
   });
 

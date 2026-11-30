@@ -162,3 +162,67 @@ test("no background listener claims messages another area owns", () => {
     );
   }
 });
+
+// ---------------------------------------------------------------------------
+// YouTube: the Watch later button's save
+//
+// Runs youtube/background.js against a stubbed extension API and a fake Linkding,
+// because the one thing that must hold is that an existing bookmark keeps its
+// tags: it gains `watch-later` and nothing else changes.
+
+async function watchLater(existing) {
+  const calls = [];
+  const store = {
+    "ytPlaylistTools.config": { linkdingEnabled: true, linkdingBaseUrl: "https://ld.test", linkdingApiKey: "k" },
+    "ytPlaylistTools.linkdingCache": { ids: [], fetchedAt: 1, error: null },
+  };
+  let onMessage;
+  const browser = {
+    storage: {
+      local: {
+        get: async (k) => ({ [k]: store[k] }),
+        set: async (o) => Object.assign(store, o),
+      },
+      onChanged: { addListener() {} },
+    },
+    permissions: { contains: async () => true, onRemoved: { addListener() {} } },
+    runtime: { onMessage: { addListener: (fn) => (onMessage = fn) } },
+  };
+  const json = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
+  const fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method ?? "GET", body: init.body && JSON.parse(init.body) });
+    if (url.startsWith("https://www.youtube.com/oembed")) return json({ title: "Original title" });
+    if (url.includes("/check/")) return json({ bookmark: existing });
+    return json({ id: 9 }, init.method === "POST" ? 201 : 200);
+  };
+  vm.runInNewContext(fs.readFileSync("youtube/background.js", "utf8"), { browser, fetch, URL, Date, console });
+  const reply = await onMessage({ type: "ypt:linkding:watchLater", videoId: "dQw4w9WgXcQ", title: "Page title" });
+  // Objects made inside the vm have its prototypes, so compare their JSON shape.
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  return { reply: plain(reply), calls: calls.filter((c) => c.method !== "GET"), store: plain(store) };
+}
+
+test("watch later creates a new bookmark with the original title and only that tag", async () => {
+  const { reply, calls, store } = await watchLater(null);
+  assert.deepStrictEqual(reply, { ok: true, result: "created" });
+  assert.deepStrictEqual(calls, [{
+    url: "https://ld.test/api/bookmarks/",
+    method: "POST",
+    body: { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "Original title", tag_names: ["watch-later"] },
+  }]);
+  assert.deepStrictEqual(store["ytPlaylistTools.linkdingCache"].ids, ["dQw4w9WgXcQ"]);
+});
+
+test("watch later keeps an existing bookmark's tags and adds the tag", async () => {
+  const { reply, calls } = await watchLater({ id: 5, tag_names: ["music", "video"] });
+  assert.deepStrictEqual(reply, { ok: true, result: "tagged" });
+  assert.deepStrictEqual(calls, [{
+    url: "https://ld.test/api/bookmarks/5/", method: "PATCH", body: { tag_names: ["music", "video", "watch-later"] },
+  }]);
+});
+
+test("watch later writes nothing when the bookmark already has the tag", async () => {
+  const { reply, calls } = await watchLater({ id: 5, tag_names: ["watch-later"] });
+  assert.deepStrictEqual(reply, { ok: true, result: "already" });
+  assert.deepStrictEqual(calls, []);
+});

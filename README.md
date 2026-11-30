@@ -64,6 +64,14 @@ A toolkit for playlists and links, driven from the popup.
   Linkding instance. The saved-video set is fetched by the background page,
   which is the only context that can reach Linkding without tripping CORS, and
   published to the content scripts through `storage.local`.
+- **Watch later button** — a purple button next to Subscribe on every video page
+  saves the video to Linkding with the `watch-later` tag: the canonical
+  `watch?v=` URL and the original title (from YouTube's oEmbed, since the page
+  heading can be an auto-translation). A video already in Linkding keeps its tags
+  and gains `watch-later`. Shown while the Linkding switch is on.
+- **Watch later on thumbnails** — hovering any video thumbnail shows a
+  "🕒 Watch later" button in its top-right corner, where YouTube's own used to
+  be. It does the same save without opening the video.
 
 ## Folders
 

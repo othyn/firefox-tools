@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Firefox Tools",
   "version": "1.0.0",
-  "description": "Personal browser fixes in one add-on: makes New Reddit bearable and blocks its front page, adds bulk-delete / export / link-cleaning / Linkding badges to YouTube, and sorts and dedupes Zen sidebar folders and Firefox tab groups.",
+  "description": "Personal browser fixes in one add-on: makes New Reddit bearable and blocks its front page, adds bulk-delete / export / link-cleaning / Linkding badges and a Watch later button to YouTube, and sorts and dedupes Zen sidebar folders and Firefox tab groups.",
   "browser_specific_settings": {
     "gecko": {
       "id": "firefox-tools@othyn.com",
@@ -58,7 +58,7 @@
         "*://*.youtube.com/*",
         "*://youtube.com/*"
       ],
-      "js": ["youtube/linkding-badges.js"],
+      "js": ["youtube/linkding-badges.js", "youtube/watch-later.js"],
       "run_at": "document_idle"
     }
   ],

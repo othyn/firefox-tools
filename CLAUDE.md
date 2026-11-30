@@ -212,6 +212,20 @@ Settings live in `storage.local` under `ytPlaylistTools.config`, not in the
 top-level `storage.sync` keys Reddit uses. Nothing collides, and both areas were
 left exactly as they were.
 
+The Watch later button (`youtube/watch-later.js`) hangs off
+`ytd-watch-metadata #owner`, the channel row, checked live on 30/11/2026. It
+reads the video id at click time, because the button survives SPA navigation.
+The save is `saveWatchLater()` in `background.js`: check the canonical URL, then
+POST a new bookmark tagged only `watch-later`, or PATCH an existing one with its
+own tags plus `watch-later`. It never touches anything else on an existing
+bookmark, and `test.js` runs it against a fake Linkding to hold that.
+
+The thumbnail hover button lives in `linkding-badges.js`, because that script's
+`paint()` already finds every thumbnail link. The button sits inside the card's
+`<a>`, so it stops press events and `preventDefault()`s the click; checked live
+on 30/11/2026 that a click saves and the page stays put. A Mix card's thumbnail
+links to its first video, so its button saves that video.
+
 The Linkding host permission is optional and is requested inside the user
 gesture that enables the feature — keep the first `await` in that handler after
 the `permissions.request()` call, or the gesture is lost.
