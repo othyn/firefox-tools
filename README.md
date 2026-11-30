@@ -61,7 +61,8 @@ A toolkit for playlists and links, driven from the popup.
 - **Clean links** — strips `&list` / `&index` from video links and forces clean
   new-tab opens.
 - **Linkding badges** — badges thumbnails whose video is already saved in your
-  Linkding instance. The saved-video set is fetched by the background page,
+  Linkding instance: "🕒 Watch later" when the bookmark carries the
+  `watch-later` tag, "🔖 Linkding" otherwise. The saved-video set is fetched by the background page,
   which is the only context that can reach Linkding without tripping CORS, and
   published to the content scripts through `storage.local`.
 - **Watch later button** — a purple button next to Subscribe on every video page

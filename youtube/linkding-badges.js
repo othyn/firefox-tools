@@ -28,6 +28,7 @@
   const IMG_SEL = "img, yt-image, yt-thumbnail-view-model, .ytCoreImageHost";
 
   let savedIds = new Set();
+  let watchLaterIds = new Set(); // the saved ones tagged `watch-later`
   let started = false;
   let observer = null;
 
@@ -48,20 +49,21 @@
       .ypt-saved-badge {
         position: absolute; top: 4px; left: 4px; z-index: 2000;
         display: inline-flex; align-items: center; gap: 4px;
-        padding: 2px 6px; border-radius: 6px;
+        padding: 3px 8px; border-radius: 6px;
         background: #5755d9; color: #fff;
-        font: 600 11px/1.2 Roboto, Arial, sans-serif;
+        font: 600 13px/1.2 Roboto, Arial, sans-serif;
         letter-spacing: .02em; pointer-events: none;
         box-shadow: 0 1px 4px rgba(0,0,0,0.4);
       }
       .ypt-wl-thumb {
-        position: absolute; top: 4px; right: 4px; z-index: 2001;
-        display: none; align-items: center; height: 28px; padding: 0 8px;
-        border: 0; border-radius: 6px; cursor: pointer;
+        position: absolute; top: 6px; right: 6px; z-index: 2001;
+        display: none; align-items: center; height: 36px; padding: 0 14px;
+        border: 0; border-radius: 8px; cursor: pointer;
         background: rgba(0,0,0,.8); color: #fff;
-        font: 500 12px/28px Roboto, Arial, sans-serif; white-space: nowrap;
+        font: 500 14px/36px Roboto, Arial, sans-serif; white-space: nowrap;
       }
-      .ypt-wl-thumb:hover { background: #5755d9; }
+      .ypt-wl-thumb:hover:not(:disabled) { background: #5755d9; }
+      .ypt-wl-thumb:disabled { cursor: default; }
       a:hover > .ypt-wl-thumb, .ypt-wl-thumb[data-state] { display: inline-flex; }
     `;
     (document.head ?? document.documentElement).appendChild(style);
@@ -80,13 +82,16 @@
       if (id) ensureWatchLater(a, id);
 
       if (id && savedIds.has(id)) {
+        const text = watchLaterIds.has(id) ? "🕒 Watch later" : "🔖 Linkding";
         if (!badge) {
           if (getComputedStyle(a).position === "static")
             a.style.position = "relative";
           const el = document.createElement("span");
           el.className = "ypt-saved-badge";
-          el.textContent = "🔖 Saved in Linkding";
+          el.textContent = text;
           a.appendChild(el);
+        } else if (badge.textContent !== text) {
+          badge.textContent = text;
         }
       } else if (badge) {
         badge.remove();
@@ -94,11 +99,8 @@
     });
   }
 
-  const WL_TEXT = {
-    created: "✓ Saved",
-    tagged: "✓ Tagged",
-    already: "✓ Already queued",
-  };
+  const WL_LABEL = "🕒 Watch later";
+  const WL_QUEUED = "✓ In watch later";
 
   /** Keep one hover button per thumbnail, re-keyed when YouTube recycles the card. */
   function ensureWatchLater(a, id) {
@@ -108,7 +110,6 @@
       btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ypt-wl-thumb";
-      btn.title = "Save to Linkding with the watch-later tag";
       // The button sits inside the card's link: swallow the press events so the
       // click saves instead of opening the video or starting the hover preview.
       for (const ev of ["mousedown", "mouseup", "pointerdown", "pointerup", "touchstart"]) {
@@ -120,16 +121,21 @@
     if (btn.dataset.id !== id) {
       btn.dataset.id = id;
       delete btn.dataset.state;
-      btn.disabled = false;
-      btn.textContent = "🕒 Watch later";
     }
+    if (btn.dataset.state) return; // saving, or showing an error
+    // State comes from the cached tag set, so it survives reloads and follows saves.
+    const queued = watchLaterIds.has(id);
+    const text = queued ? WL_QUEUED : WL_LABEL;
+    if (btn.textContent !== text) btn.textContent = text; // no-op writes would re-trigger the observer
+    btn.disabled = queued;
+    btn.title = queued ? "Already tagged watch-later in Linkding" : "Save to Linkding with the watch-later tag";
   }
 
   async function saveFromThumb(e) {
     e.preventDefault();
     e.stopPropagation();
     const btn = e.currentTarget;
-    if (btn.dataset.state) return;
+    if (btn.dataset.state || btn.disabled) return;
     const id = btn.dataset.id;
     btn.dataset.state = "busy";
     btn.disabled = true;
@@ -143,16 +149,21 @@
       r = { ok: false, error: "no-reply" };
     }
     if (btn.dataset.id !== id) return; // the card was recycled for another video meanwhile
-    btn.dataset.state = r?.ok ? "done" : "failed";
-    btn.textContent = r?.ok ? WL_TEXT[r.result] : `✗ ${r?.error ?? "failed"}`;
-    if (!r?.ok) {
-      setTimeout(() => {
-        if (btn.dataset.id !== id) return;
-        delete btn.dataset.state;
-        btn.disabled = false;
-        btn.textContent = "🕒 Watch later";
-      }, 4000);
+    if (r?.ok) {
+      // The background's cache write repaints too; this just avoids a flicker.
+      savedIds.add(id);
+      watchLaterIds.add(id);
+      delete btn.dataset.state;
+      paint();
+      return;
     }
+    btn.dataset.state = "failed";
+    btn.textContent = `✗ ${r?.error ?? "failed"}`;
+    setTimeout(() => {
+      if (btn.dataset.id !== id) return;
+      delete btn.dataset.state;
+      paint();
+    }, 4000);
   }
 
   let throttle = null;
@@ -166,6 +177,7 @@
 
   function applyCache(cache) {
     savedIds = new Set(Array.isArray(cache?.ids) ? cache.ids : []);
+    watchLaterIds = new Set(Array.isArray(cache?.wlIds) ? cache.wlIds : []);
     paint();
   }
 
@@ -197,6 +209,7 @@
     }
     window.removeEventListener("yt-navigate-finish", schedulePaint);
     savedIds = new Set();
+    watchLaterIds = new Set();
     document
       .querySelectorAll(".ypt-saved-badge, .ypt-wl-thumb")
       .forEach((el) => el.remove());

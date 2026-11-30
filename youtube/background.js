@@ -34,6 +34,7 @@
   // every YouTube URL form down to its canonical 11-char id so a `youtu.be/ID`
   // bookmark still matches a `/watch?v=ID` feed thumbnail.
   const SEARCH_TERMS = ["youtube", "youtu.be"];
+  const WATCH_LATER_TAG = "watch-later";
   const WATCH_RE = /[?&]v=([\w-]{11})/;
   const YOUTU_BE_RE = /youtu\.be\/([\w-]{11})/;
   const SHORTS_RE = /\/shorts\/([\w-]{11})/;
@@ -63,17 +64,18 @@
     try {
       const { [CACHE_KEY]: c } = await storage.get(CACHE_KEY);
       return c && Array.isArray(c.ids)
-        ? c
-        : { ids: [], fetchedAt: 0, error: null };
+        ? { ...c, wlIds: Array.isArray(c.wlIds) ? c.wlIds : [] }
+        : { ids: [], wlIds: [], fetchedAt: 0, error: null };
     } catch {
-      return { ids: [], fetchedAt: 0, error: null };
+      return { ids: [], wlIds: [], fetchedAt: 0, error: null };
     }
   }
 
   /** Persist the set; the write is itself the broadcast (content scripts watch it). */
-  function writeCache(ids, error) {
+  // `wlIds` is the subset tagged `watch-later`, which the badge shows differently.
+  function writeCache(ids, error, wlIds = []) {
     return storage
-      .set({ [CACHE_KEY]: { ids, fetchedAt: Date.now(), error: error ?? null } })
+      .set({ [CACHE_KEY]: { ids, wlIds, fetchedAt: Date.now(), error: error ?? null } })
       .catch(() => {});
   }
 
@@ -110,6 +112,7 @@
    */
   async function crawl({ base, apiKey, maxPages, onePage = false }) {
     const ids = new Set();
+    const wl = new Set();
     const limit = 1000;
     let total = 0;
     let pages = 0;
@@ -124,23 +127,24 @@
         try {
           res = await fetch(url, { headers: ldHeaders(apiKey) });
         } catch {
-          return { ids, error: "network", total, truncated: false };
+          return { ids, wl, error: "network", total, truncated: false };
         }
         if (!res.ok) {
-          return { ids, error: `http:${res.status}`, total, truncated: false };
+          return { ids, wl, error: `http:${res.status}`, total, truncated: false };
         }
 
         let body;
         try {
           body = await res.json();
         } catch {
-          return { ids, error: "parse", total, truncated: false };
+          return { ids, wl, error: "parse", total, truncated: false };
         }
 
         const results = Array.isArray(body?.results) ? body.results : [];
         for (const b of results) {
           const id = videoIdFromUrl(b?.url);
           if (id) ids.add(id);
+          if (id && b.tag_names?.includes(WATCH_LATER_TAG)) wl.add(id);
         }
         count = body?.count ?? results.length;
         if (term === SEARCH_TERMS[0]) total = count; // headline "YouTube bookmarks" number
@@ -152,7 +156,7 @@
     }
 
     const truncated = !onePage && pages >= maxPages;
-    return { ids, error: truncated ? "truncated" : null, total, truncated };
+    return { ids, wl, error: truncated ? "truncated" : null, total, truncated };
   }
 
   let refreshPromise = null;
@@ -185,11 +189,11 @@
 
       if (!(await hasPermission(parsed.originPattern))) {
         const prev = await readCache();
-        await writeCache(prev.ids, "no-permission");
+        await writeCache(prev.ids, "no-permission", prev.wlIds);
         return { ok: false, count: prev.ids.length, error: "no-permission" };
       }
 
-      const { ids, error } = await crawl({
+      const { ids, wl, error } = await crawl({
         base: parsed.base,
         apiKey: cfg.linkdingApiKey,
         maxPages: cfg.linkdingMaxPages,
@@ -198,12 +202,12 @@
       // A hard failure with no ids means the crawl never started — keep prior set.
       if (error && error !== "truncated" && ids.size === 0) {
         const prev = await readCache();
-        await writeCache(prev.ids, error);
+        await writeCache(prev.ids, error, prev.wlIds);
         return { ok: false, count: prev.ids.length, error };
       }
 
       const arr = [...ids];
-      await writeCache(arr, error);
+      await writeCache(arr, error, [...wl]);
       return { ok: true, count: arr.length, error };
     })();
 
@@ -232,8 +236,6 @@
     if (error) return { ok: false, error, total };
     return { ok: true, count: ids.size, total };
   }
-
-  const WATCH_LATER_TAG = "watch-later";
 
   /** The video's original title via oEmbed; the page's <h1> can be YouTube's auto-translation. */
   async function originalTitle(url) {
@@ -293,9 +295,10 @@
 
       // Badge it now rather than at the next crawl. fetchedAt is kept so the TTL still runs.
       const cache = await readCache();
-      if (!cache.ids.includes(videoId)) {
-        await storage.set({ [CACHE_KEY]: { ...cache, ids: [...cache.ids, videoId] } }).catch(() => {});
-      }
+      const add = (list) => (list.includes(videoId) ? list : [...list, videoId]);
+      await storage
+        .set({ [CACHE_KEY]: { ...cache, ids: add(cache.ids), wlIds: add(cache.wlIds) } })
+        .catch(() => {});
       return { ok: true, result };
     } catch {
       return { ok: false, error: "network" };
