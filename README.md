@@ -36,6 +36,12 @@ in the popup, and all of them are on by default.
   you are reading rather than the global front page.
 - **Open posts in a new tab** — clicking a post in a listing opens its comments
   in a new tab.
+- **Copy a thread as markdown**: a button in the corner of every thread, and one
+  in the popup, copies the post and its comments for pasting into an LLM. Each
+  comment is numbered and carries its author, date, upvotes and the comment it
+  replies to. Only comments already on the page are included (Reddit loads 25 at
+  first), so expand "more replies" beforehand for a fuller copy. The output
+  states how many of the total it holds.
 
 ### Comment sort values
 
@@ -125,7 +131,8 @@ profile's `extensions/` directory.
 manifest.json      MV3, one Firefox event page, one toolbar action, three content-script entries
 popup/             The hub: a tab strip over three panels, opening on the one that matches the page
 reddit/            settings.js (shared globals) · background.js (blocking webRequest)
-                   content.js (CSS gate + one click listener) · reddit.css · blocked.* · panel.js
+                   content.js (CSS gate + one click listener) · thread.js (copy as markdown)
+                   reddit.css · blocked.* · panel.js
 youtube/           background.js (Linkding fetch + cache) · content.js (delete engine)
                    linkding-badges.js · panel.js
 zen/               lib/folder-tools.js (pure sort/dedupe) · background.js (tab menu) · panel.js
@@ -144,4 +151,5 @@ node --test test.js
 
 Covers `commentSortUrl()` — including the "already sorted" case that stops the
 blocking redirect looping — and `isBlockedHome()`, including the `r/all` prefix
-that must not swallow `r/allotments`.
+that must not swallow `r/allotments`. Also covers the Reddit thread to markdown
+conversion, the script scoping rule and the Watch later save.

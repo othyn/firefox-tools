@@ -96,6 +96,7 @@ extending a primitive to adding a panel-scoped override.
 | Full-width, flush-left content with post media capped | `wideContent` | CSS |
 | Reddit logo returns to the current subreddit, not the front page | `logoToSubreddit` | Click-time href rewrite |
 | Open posts in a new tab | `commentsNewTab` | Click interception |
+| Copy the thread as markdown | `copyButton` (page button only) | `reddit/thread.js` reads the DOM; CSS decides when the button shows |
 | Master switch | `enabled` | Gates all of the above |
 
 All settings live in `browser.storage.sync`. `DEFAULTS` and the sanitisation
@@ -181,6 +182,27 @@ for the blocking redirect, which re-enters the listener with the stamped URL.
 matches `r/all` and `r/popular` as *prefixes*, so `/r/all/top` is caught, with a
 boundary so `r/allotments` is not. That boundary is the reason `test.js` exists
 for this function.
+
+### Copying a thread
+
+`reddit/thread.js` reads the DOM because Reddit's `.json` endpoint answered
+"blocked by network security" when logged out. Checked live on
+17 December 2026:
+
+- The open post is `shreddit-post[view-context="CommentsPage"]`. Feeds use the
+  same element with `SubredditFeed`, so one `:has()` rule shows the page button
+  on threads only, across client-side navigation.
+- Metadata is all attributes on `shreddit-post` and `shreddit-comment`.
+  `parentid` is absent on top-level comments, and `score` on deleted ones.
+- Find a comment's body by id (`<thingid>-comment-rtjson-content`). Replies nest
+  inside their parent, so a descendant query can return a reply's body.
+- Reddit links keywords in comments to its own `/search/`. `toMarkdown()` drops
+  those links and keeps the text.
+- Images, tables and spoilers did not appear in any thread checked. The first two
+  are handled from their standard tags, and spoiler text is copied unmarked.
+
+Only rendered comments are copied, by choice. Clicking Reddit's "more replies"
+and "View more comments" buttons from script does load the rest, if that changes.
 
 ### Why there is no MutationObserver
 

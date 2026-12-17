@@ -41,7 +41,7 @@
         "*://www.reddit.com/*",
         "*://sh.reddit.com/*"
       ],
-      "js": ["reddit/settings.js", "reddit/content.js"],
+      "js": ["reddit/settings.js", "reddit/content.js", "reddit/thread.js"],
       "css": ["reddit/reddit.css"],
       "run_at": "document_start"
     },

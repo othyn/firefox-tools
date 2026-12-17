@@ -104,6 +104,96 @@ test("matches case-insensitively, the way Reddit routes", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Reddit: thread to markdown
+
+const { toMarkdown, formatThread } = require("./reddit/thread.js");
+
+// The few DOM properties toMarkdown reads, so the tests need no DOM library.
+const el = (nodeName, attrs, ...children) => {
+  const childNodes = children.map((c) =>
+    typeof c === "string" ? { nodeType: 3, nodeName: "#text", nodeValue: c, textContent: c, childNodes: [] } : c
+  );
+  return {
+    nodeType: 1, nodeName, childNodes,
+    textContent: childNodes.map((c) => c.textContent).join(""),
+    getAttribute: (k) => attrs?.[k] ?? null
+  };
+};
+
+test("converts a comment body to markdown", () => {
+  const body = el("DIV", {},
+    "\n  ",
+    el("P", {}, "\n   ", el("STRONG", {}, "Create "), el("CODE", {}, "a.js"), " then\n   read ",
+      el("A", { href: "https://example.com/x" }, "this"), "\n  "),
+    el("PRE", {}, "one\n\n\n  two\n"),
+    el("UL", {},
+      el("LI", {}, el("P", {}, "outer"), el("OL", {}, el("LI", {}, "first"), el("LI", {}, "second")))),
+    el("BLOCKQUOTE", {}, el("P", {}, "a"), el("P", {}, "b")),
+    el("TABLE", {}, el("THEAD", {}, el("TR", {}, el("TH", {}, "h"))), el("TBODY", {}, el("TR", {}, el("TD", {}, "x|y"))))
+  );
+  assert.strictEqual(toMarkdown(body), [
+    "**Create** `a.js` then read [this](https://example.com/x)",
+    "```\none\n\n\n  two\n```",
+    "- outer\n  1. first\n  2. second",
+    "> a\n> \n> b",
+    "| h |\n| --- |\n| x\\|y |"
+  ].join("\n\n"));
+  assert.strictEqual(toMarkdown(null), "");
+});
+
+test("drops the search links Reddit adds to keywords, icon included", () => {
+  const body = el("P", {}, "Like ", el("SEARCH-TELEMETRY-TRACKER", {},
+    el("A", { href: "/search/?q=Bitwarden" }, "Bitwarden", el("SPAN", {}, el("svg", {}, " ")))), ".");
+  assert.strictEqual(toMarkdown(body), "Like Bitwarden.");
+});
+
+test("formats a thread as a tree that names each parent", () => {
+  const at = "2026-12-03T12:41:27.911000+0000";
+  const c = (id, parent, depth, author, rest) => ({ id, parent, depth, author, created: at, score: "2", body: "x", ...rest });
+  const url = "https://www.reddit.com/r/a/comments/b/c/";
+  const md = formatThread({
+    post: { title: "T", subreddit: "r/a", author: "op", created: at, score: "5", total: "9", url, link: url, body: "Hello" },
+    comments: [
+      c("1", null, 0, "ann", { body: "one\n\ntwo" }),
+      c("2", "1", 1, "ann", { score: "1" }),
+      c("3", "2", 2, "[deleted]", { deleted: true, score: null, body: "" }),
+      c("4", "gone", 1, "bob", { score: null })
+    ]
+  });
+  assert.strictEqual(md, `# T
+
+- Subreddit: r/a
+- Author: u/op
+- Posted: 2026-12-03 12:41 UTC
+- Upvotes: 5
+- Comments: 9 (4 included below)
+- URL: ${url}
+
+Hello
+
+## Comments
+
+- [1] u/ann, 2026-12-03 12:41 UTC, 2 upvotes
+
+  one
+
+  two
+
+  - [2] u/ann, 2026-12-03 12:41 UTC, 1 upvote, reply to [1] u/ann
+
+    x
+
+    - [3] [deleted], 2026-12-03 12:41 UTC, reply to [2] u/ann
+
+      [deleted]
+
+  - [4] u/bob, 2026-12-03 12:41 UTC, score hidden, reply to a comment not on this page
+
+    x
+`);
+});
+
+// ---------------------------------------------------------------------------
 // Script scoping
 //
 // The background page and the popup each load files from all three areas into

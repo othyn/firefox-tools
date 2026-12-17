@@ -26,6 +26,13 @@
   <!-- ===================================================================== -->
   <section class="panel" id="panel-reddit" role="tabpanel" aria-labelledby="tab-reddit" hidden>
     <div class="group">
+      <div class="actions">
+        <button id="copyThreadBtn" type="button" class="primary" disabled>Copy thread as markdown</button>
+      </div>
+      <div id="copyThreadStatus" class="status" role="status"></div>
+    </div>
+
+    <div class="group">
       <div class="row">
         <label for="enabled">Enabled</label>
         <label class="switch">
@@ -94,6 +101,15 @@
         </label>
       </div>
       <p class="hint">Clicking a post in a listing opens its comments in a new tab.</p>
+
+      <div class="row">
+        <label for="copyButton">Copy button on threads</label>
+        <label class="switch">
+          <input type="checkbox" id="copyButton">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p class="hint">A button in the corner of each thread that copies the post and the comments on the page as markdown. The button above works either way.</p>
     </div>
   </section>
 

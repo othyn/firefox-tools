@@ -13,7 +13,8 @@ const DEFAULTS = {
   hideInert: true,
   wideContent: true,
   logoToSubreddit: true,
-  blockHome: true
+  blockHome: true,
+  copyButton: true
 };
 
 // Every switch in the popup, in display order. `token` names the gate this
@@ -26,7 +27,8 @@ const TOGGLES = [
   { key: "wideContent", token: "wide" },
   { key: "logoToSubreddit", token: null },
   { key: "commentsNewTab", token: null },
-  { key: "blockHome", token: null }
+  { key: "blockHome", token: null },
+  { key: "copyButton", token: "copy" }
 ];
 
 // UI label -> New Reddit `sort` query value. Verified against the live

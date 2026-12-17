@@ -85,3 +85,29 @@ html:not([data-rt-off~="wide"]) .main-container {
 html:not([data-rt-off~="wide"]) shreddit-post > [slot="post-media-container"] {
   max-width: var(--rt-media-max) !important;
 }
+
+/* --- copy: the "Copy as markdown" button thread.js adds ------------------ */
+
+#rt-copy-thread {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 100;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: #c23400;
+  color: #fff;
+  font: 600 13px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#rt-copy-thread:hover { background: #a12b00; }
+#rt-copy-thread:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+/* Only on a thread. Feeds use the same element with another view-context, so
+   this follows client-side navigation by itself. */
+html:not(:has(shreddit-post[view-context="CommentsPage"])) #rt-copy-thread,
+html[data-rt-off~="copy"] #rt-copy-thread {
+  display: none;
+}

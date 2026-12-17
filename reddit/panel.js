@@ -27,7 +27,38 @@
     applyMaster(settings.enabled);
   }
 
+  async function wireCopyThread() {
+    const btn = document.getElementById("copyThreadBtn");
+    const status = document.getElementById("copyThreadStatus");
+    const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
+    if (!/^https?:\/\/([^/]+\.)?reddit\.com\/.*\/comments\//.test(tab?.url ?? "")) {
+      status.textContent = "Open a thread to copy it";
+      return;
+    }
+    btn.disabled = false;
+    btn.addEventListener("click", async () => {
+      let thread;
+      try {
+        thread = await ext.tabs.sendMessage(tab.id, { type: "rt:copyThread" });
+      } catch (e) {
+        status.textContent = "No answer from the page. Reload it and try again.";
+        return;
+      }
+      if (!thread) {
+        status.textContent = "No thread found on this page";
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(thread.markdown);
+        status.textContent = `Copied ${thread.count} of ${thread.total} comments`;
+      } catch (e) {
+        status.textContent = "The browser refused the clipboard write";
+      }
+    });
+  }
+
   async function init() {
+    wireCopyThread();
     populateSortOptions();
     render(await loadSettings());
 
