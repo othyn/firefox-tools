@@ -88,11 +88,16 @@ html:not([data-rt-off~="wide"]) shreddit-post > [slot="post-media-container"] {
 
 /* --- copy: the "Copy as markdown" button thread.js adds ------------------ */
 
+/* Sits in Reddit's fixed 56px header, 8px left of the three-dot menu (40px
+   wide, 16px from the edge). The header is z-index 4, so 5 clears it while
+   staying under Reddit's overlays.
+   ponytail: offset assumes the logged-out header, measure again if signed-in
+   icons ever share that corner */
 #rt-copy-thread {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 100;
+  top: 12px;
+  right: 64px;
+  z-index: 5;
   padding: 8px 14px;
   border: 0;
   border-radius: 18px;
@@ -104,6 +109,13 @@ html:not([data-rt-off~="wide"]) shreddit-post > [slot="post-media-container"] {
 
 #rt-copy-thread:hover { background: #a12b00; }
 #rt-copy-thread:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+/* With declutter off, Sign Up and Log In fill that spot, so drop below the
+   header. */
+html[data-rt-off~="declutter"] #rt-copy-thread {
+  top: 64px;
+  right: 16px;
+}
 
 /* Only on a thread. Feeds use the same element with another view-context, so
    this follows client-side navigation by itself. */

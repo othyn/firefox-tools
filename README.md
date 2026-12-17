@@ -36,7 +36,7 @@ in the popup, and all of them are on by default.
   you are reading rather than the global front page.
 - **Open posts in a new tab** — clicking a post in a listing opens its comments
   in a new tab.
-- **Copy a thread as markdown**: a button in the corner of every thread, and one
+- **Copy a thread as markdown**: a button in the header of every thread, and one
   in the popup, copies the post and its comments for pasting into an LLM. Each
   comment is numbered and carries its author, date, upvotes and the comment it
   replies to. Only comments already on the page are included (Reddit loads 25 at
