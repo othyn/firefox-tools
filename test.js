@@ -147,6 +147,13 @@ test("drops the search links Reddit adds to keywords, icon included", () => {
   assert.strictEqual(toMarkdown(body), "Like Bitwarden.");
 });
 
+test("keeps the text of a # link and drops the link", () => {
+  for (const href of ["#", "/#", "https://www.reddit.com/#"]) {
+    const body = el("P", {}, "Announcement ", el("A", { href }, "Read More »"));
+    assert.strictEqual(toMarkdown(body), "Announcement Read More »", href);
+  }
+});
+
 test("formats a thread as a tree that names each parent", () => {
   const at = "2026-12-03T12:41:27.911000+0000";
   const c = (id, parent, depth, author, rest) => ({ id, parent, depth, author, created: at, score: "2", body: "x", ...rest });

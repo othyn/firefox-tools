@@ -53,6 +53,8 @@
       // author did not write those, and they are the only root-relative ones.
       if (!href || href.startsWith("/search/")) return text;
       const url = absolute(href);
+      // A `#` link, as in AutoModerator notices, goes nowhere once copied.
+      if (url.startsWith(`${ORIGIN}/#`)) return text;
       return !text.trim() || text.trim() === url ? url : `[${text.trim()}](${url})`;
     }
     return text;
